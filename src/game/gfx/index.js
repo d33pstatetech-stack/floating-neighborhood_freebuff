@@ -16,7 +16,7 @@ export function initGfx(game) {
       console.warn("[gfx] Phase A setup unavailable; flags stay off", err);
     }
     try {
-      phaseB = createPhaseB(game, caps);
+      phaseB = createPhaseB(game);
     } catch (err) {
       console.warn("[gfx] Phase B setup unavailable; flags stay off", err);
     }

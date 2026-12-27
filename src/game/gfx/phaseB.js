@@ -56,9 +56,8 @@ varying vec3 vTriNormal;`
     );
 }
 
-function windowFn(getInterior, kind) {
-  const lit = kind === "lit";
-  const minY = lit ? 0.0 : GLASS_MIN_Y;
+function windowFn(getInterior, lit) {
+  const minY = lit ? 0 : GLASS_MIN_Y;
   const depth = lit ? 0.12 : 0.1;
   const tint = lit ? "vec3(1.0, 0.88, 0.68)" : "vec3(0.55, 0.68, 0.82)";
   const strength = lit ? 1.5 : 0.34;
@@ -130,31 +129,30 @@ function swayVertex(low, high, amp) {
 }`;
 }
 
-function swayLeafFn(shader) {
-  shader.uniforms.uSwayTime = swayTimeUniform;
-  shader.vertexShader = shader.vertexShader
-    .replace("#include <common>", "#include <common>\nuniform float uSwayTime;")
-    .replace("#include <begin_vertex>", swayVertex(0.5, 1.5, 1.0));
-  shader.fragmentShader = shader.fragmentShader.replace(
-    "#include <emissivemap_fragment>",
-    `#include <emissivemap_fragment>
+// Shared time uniform for the tree sway shaders.
+const swayTimeUniform = { value: 0 };
+
+function swayFn(low, high, amp, leaf) {
+  return (shader) => {
+    shader.uniforms.uSwayTime = swayTimeUniform;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform float uSwayTime;")
+      .replace("#include <begin_vertex>", swayVertex(low, high, amp));
+    if (!leaf) return;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <emissivemap_fragment>",
+      `#include <emissivemap_fragment>
 {
   vec3 gfxVd = normalize(vViewPosition);
   float gfxRim = pow(1.0 - clamp(dot(normalize(normal), gfxVd), 0.0, 1.0), 2.0);
   totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.86, 0.58) * gfxRim * 0.5;
 }`
-  );
+    );
+  };
 }
 
-function swayBarkFn(shader) {
-  shader.uniforms.uSwayTime = swayTimeUniform;
-  shader.vertexShader = shader.vertexShader
-    .replace("#include <common>", "#include <common>\nuniform float uSwayTime;")
-    .replace("#include <begin_vertex>", swayVertex(0.2, 1.0, 0.35));
-}
-
-// Shared time uniform for the tree sway shaders.
-const swayTimeUniform = { value: 0 };
+const swayLeafFn = swayFn(0.5, 1.5, 1.0, true);
+const swayBarkFn = swayFn(0.2, 1.0, 0.35, false);
 
 /* ---------- generated interior texture for parallax windows ---------- */
 
@@ -269,17 +267,16 @@ function makeInteriorTexture(aniso) {
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.anisotropy = aniso || 1;
-  tex.needsUpdate = true;
   return tex;
 }
 
 /* ---------- Phase B ---------- */
 
-export function createPhaseB(game, caps) {
+export function createPhaseB(game) {
   const scene = game.scene;
   const assets = game.assets || {};
   const aniso = game.aniso || 1;
-  const pbr = createPbrSlots(game, caps);
+  const pbr = createPbrSlots(game);
 
   const on = { triplanarRock: false, pbrSlots: false, parallaxWindows: false, swayTrees: false };
   const rockMats = new Set();
@@ -295,6 +292,9 @@ export function createPhaseB(game, caps) {
     if (!interiorTex) interiorTex = makeInteriorTexture(aniso);
     return interiorTex;
   }
+
+  const litWindowFn = windowFn(getInterior, true);
+  const glassWindowFn = windowFn(getInterior, false);
 
   function classify(root) {
     const sets = { rock: new Set(), leaf: new Set(), bark: new Set(), lit: new Set(), glass: new Set() };
@@ -326,36 +326,36 @@ export function createPhaseB(game, caps) {
     return sets;
   }
 
+  function addPatch(set, m, key, fn) {
+    if (set.has(m) || !patchShader(m, key, fn)) return false;
+    set.add(m);
+    return true;
+  }
+
   function patchRock(m) {
-    if (rockMats.has(m)) return;
-    if (patchShader(m, "triplanarRock", triplanarFn)) rockMats.add(m);
+    addPatch(rockMats, m, "triplanarRock", triplanarFn);
   }
 
   function patchLit(m) {
-    if (litMats.has(m)) return;
-    if (patchShader(m, "parallaxWindows", windowFn(getInterior, "lit"))) litMats.add(m);
+    addPatch(litMats, m, "parallaxWindows", litWindowFn);
   }
 
   function patchGlass(m) {
-    if (glassMats.has(m)) return;
-    if (patchShader(m, "parallaxWindows", windowFn(getInterior, "dark"))) glassMats.add(m);
+    addPatch(glassMats, m, "parallaxWindows", glassWindowFn);
+  }
+
+  function patchBark(m) {
+    addPatch(barkMats, m, "swayTreesBark", swayBarkFn);
   }
 
   function patchLeaf(m) {
-    if (leafMats.has(m)) return;
-    if (!patchShader(m, "swayTreesLeaf", swayLeafFn)) return;
-    leafMats.add(m);
+    if (!addPatch(leafMats, m, "swayTreesLeaf", swayLeafFn)) return;
     leafProps.set(m, { transparent: m.transparent, opacity: m.opacity, side: m.side, depthWrite: m.depthWrite });
     m.transparent = true;
     m.opacity = 0.86;
     m.side = THREE.DoubleSide;
     m.depthWrite = false;
     m.needsUpdate = true;
-  }
-
-  function patchBark(m) {
-    if (barkMats.has(m)) return;
-    if (patchShader(m, "swayTreesBark", swayBarkFn)) barkMats.add(m);
   }
 
   const islands = new Map();
@@ -379,7 +379,7 @@ export function createPhaseB(game, caps) {
       }
     }
     for (const root of [...islands.keys()]) if (!live.has(root)) islands.delete(root);
-    pbr.scan();
+    if (on.pbrSlots) pbr.scan();
   }
 
   function eachIslandMat(cat, cb) {
