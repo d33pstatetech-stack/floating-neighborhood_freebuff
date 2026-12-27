@@ -2,6 +2,23 @@
 // hooks that were already there. Each patch has a string key. All patches on
 // one material share a single onBeforeCompile hook.
 
+// Three reuses a cached program when two materials have the same cache key and
+// skips onBeforeCompile, which drops custom uniforms. Give each patch function
+// an id and bump a revision when a material loses its last patch, so every new
+// patch setup compiles with fresh uniforms.
+const fnIds = new WeakMap();
+let nextFnId = 1;
+let revision = 0;
+
+function fnId(fn) {
+  let id = fnIds.get(fn);
+  if (!id) {
+    id = nextFnId++;
+    fnIds.set(fn, id);
+  }
+  return id;
+}
+
 export function patchShader(material, key, fn) {
   const ud = material.userData;
   const patches = ud.gfxPatches || (ud.gfxPatches = new Map());
@@ -12,6 +29,7 @@ export function patchShader(material, key, fn) {
       compile: material.onBeforeCompile,
       hadKey: Object.prototype.hasOwnProperty.call(material, "customProgramCacheKey"),
       key: material.customProgramCacheKey,
+      rev: revision,
     };
     ud.gfxPrev = prev;
     material.onBeforeCompile = function (shader, renderer) {
@@ -19,7 +37,8 @@ export function patchShader(material, key, fn) {
       for (const f of patches.values()) f(shader);
     };
     material.customProgramCacheKey = function () {
-      return `${prev.key.call(this)}|${[...patches.keys()].join("+")}`;
+      const parts = [...patches].map(([k, f]) => `${k}:${fnId(f)}`);
+      return `${prev.key.call(this)}|gfx${prev.rev}|${parts.join("+")}`;
     };
   }
   patches.set(key, fn);
@@ -41,6 +60,7 @@ export function unpatchShader(material, key) {
     }
     delete ud.gfxPrev;
     delete ud.gfxPatches;
+    revision++;
   }
   material.needsUpdate = true;
   return true;

@@ -12,7 +12,7 @@ const BARK_COLOR = 0x584333;
 const GLASS_COLOR = 0x34434a;
 const LIT_EMISSIVE = 0xffa94d;
 const GLASS_MIN_Y = 0.72;
-const ROCK_TRI_SCALE = 0.17;
+const ROCK_TRI_SCALE = 0.55;
 const SWAY_TIME = 1.55;
 const SCAN_INTERVAL = 0.4;
 
@@ -60,7 +60,7 @@ function windowFn(getInterior, lit) {
   const minY = lit ? 0 : GLASS_MIN_Y;
   const depth = lit ? 0.12 : 0.1;
   const tint = lit ? "vec3(1.0, 0.88, 0.68)" : "vec3(0.55, 0.68, 0.82)";
-  const strength = lit ? 1.5 : 0.34;
+  const strength = lit ? 0.55 : 0.34;
   return (shader) => {
     shader.uniforms.uInterior = { value: getInterior() };
     shader.vertexShader = shader.vertexShader
@@ -113,7 +113,7 @@ if (vWinY > ${minY.toFixed(2)}) {
   vec2 wpEdge = min(vWinUv, 1.0 - vWinUv);
   float wpFrame = smoothstep(0.0, 0.06, min(wpEdge.x, wpEdge.y));
   vec3 wpGlow = wpRoom * ${tint} * ${strength.toFixed(2)} * wpFrame;
-  totalEmissiveRadiance = ${lit ? "wpGlow" : "totalEmissiveRadiance + wpGlow"};
+  ${lit ? "diffuseColor.rgb *= 0.06;\n  " : ""}totalEmissiveRadiance = ${lit ? "wpGlow" : "totalEmissiveRadiance + wpGlow"};
 }`
       );
   };
@@ -145,7 +145,7 @@ function swayFn(low, high, amp, leaf) {
 {
   vec3 gfxVd = normalize(vViewPosition);
   float gfxRim = pow(1.0 - clamp(dot(normalize(normal), gfxVd), 0.0, 1.0), 2.0);
-  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.86, 0.58) * gfxRim * 0.5;
+  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.86, 0.58) * gfxRim * 0.35;
 }`
     );
   };
@@ -352,7 +352,7 @@ export function createPhaseB(game) {
     if (!addPatch(leafMats, m, "swayTreesLeaf", swayLeafFn)) return;
     leafProps.set(m, { transparent: m.transparent, opacity: m.opacity, side: m.side, depthWrite: m.depthWrite });
     m.transparent = true;
-    m.opacity = 0.86;
+    m.opacity = 0.9;
     m.side = THREE.DoubleSide;
     m.depthWrite = false;
     m.needsUpdate = true;
