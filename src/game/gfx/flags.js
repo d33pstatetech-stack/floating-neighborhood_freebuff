@@ -7,6 +7,10 @@ export const FLAG_DEFS = [
   { id: "pmremEnv", phase: "A", label: "Sky environment", hint: "Image-based light from the sky dome (PMREM)" },
   { id: "cloudDeck", phase: "A", label: "Cloud deck", hint: "Scrolling cloud layer below the islands" },
   { id: "aerialFog", phase: "A", label: "Blue aerial fog", hint: "Cool blue distance haze" },
+  { id: "triplanarRock", phase: "B", label: "Triplanar rock", hint: "Blend rock texture on all three axes, no UV stretch" },
+  { id: "pbrSlots", phase: "B", label: "PBR texture slots", hint: "Load optional /pbr maps; keep old maps when files are missing" },
+  { id: "parallaxWindows", phase: "B", label: "Parallax windows", hint: "Room depth behind lit and dark window panes" },
+  { id: "swayTrees", phase: "B", label: "Swaying trees", hint: "Wind sway and see-through leaf canopies" },
 ];
 
 function loadValues() {
