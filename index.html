@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1e2b2f" />
+    <meta
+      name="description"
+      content="Rootborne — a floating-neighborhood strategy game. Grapple rival blocks, board them, and bring their ground home with you."
+    />
+    <title>Rootborne — The block that broke free</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a2a2f'/%3E%3Cpath d='M32 9c11 0 19 8 19 18 0 8-7 14-15 16v5H28v-5c-8-2-15-8-15-16 0-10 8-18 19-18z' fill='%23e5d4b8'/%3E%3Cpath d='M32 9v34M18 14c5 6 5 23 0 30M46 14c-5 6-5 23 0 30' fill='none' stroke='%236b5949' stroke-width='2'/%3E%3Crect x='25' y='50' width='14' height='8' fill='%23d9a05b'/%3E%3C/svg%3E" />
+  </head>
+  <body data-mode="loading">
+    <div id="app">
+      <canvas id="scene" aria-label="3D view of your floating neighborhood and the rival block"></canvas>
+      <div class="screen-shade" aria-hidden="true"></div>
+      <div id="float-layer" aria-hidden="true"></div>
+
+      <!-- Loading -->
+      <section id="loader" class="loader">
+        <div class="loader-mark" aria-hidden="true">
+          <span class="loader-ridge"></span>
+          <span class="loader-balloon"></span>
+        </div>
+        <p class="loader-title">Rootborne</p>
+        <p class="loader-note">Warming the burners…</p>
+      </section>
+
+      <!-- Title -->
+      <section id="title-screen" class="title-screen" aria-labelledby="game-title">
+        <div class="title-rail">
+          <p class="title-company"><span class="mini-seal" aria-hidden="true"></span> Harrow Lane Expedition Co. <span class="rail-year">Year 17 of the Long Quiet</span></p>
+          <p class="title-kicker">A neighborhood at war — in the sky.</p>
+          <h1 id="game-title" class="title-logo">Rootborne</h1>
+          <p class="title-tagline">The block pulled up its roots. Now it is coming for the neighbors.</p>
+          <p class="title-copy">
+            When the world below went to war, Harrow Lane strapped itself to a zeppelin and tore free of the ground. Drift across the broken suburbs, outgun rival blocks, and bring their islands home in tow.
+          </p>
+          <div class="title-actions">
+            <button id="btn-start" class="btn btn-primary" type="button">
+              <span id="btn-start-label">Set sail</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button id="btn-continue" class="btn btn-ghost btn-continue" type="button" hidden>Continue voyage</button>
+            <button id="btn-how-title" class="btn btn-ghost" type="button">How to play</button>
+          </div>
+          <ul class="title-facts" aria-label="Game highlights">
+            <li><strong>3</strong><span>rival blocks to annex</span></li>
+            <li><strong>34 m</strong><span>to fire a grapple</span></li>
+            <li><strong>1 rule</strong><span>ground is armor</span></li>
+          </ul>
+        </div>
+        <p class="title-foot">Drag to look around · Scroll to zoom · Best with sound on</p>
+      </section>
+
+      <!-- HUD -->
+      <div id="hud" class="hud" aria-live="off">
+        <header class="hud-top">
+          <div class="brand-chip" aria-label="Rootborne">
+            <span class="brand-seal" aria-hidden="true">
+              <svg viewBox="0 0 32 32"><path d="M6 21c2-7 5-11 10-11s8 4 10 11" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 21c1-4 2.5-6.5 5-6.5s4 2.5 5 6.5M4 25h24M13 25v-4m6 4v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </span>
+            <span class="brand-text"><strong>Rootborne</strong><small id="brand-sub">Harrow Lane · 1 district</small></span>
+          </div>
+
+          <section id="rival-plate" class="rival-plate" aria-label="Rival neighborhood">
+            <div class="rival-head">
+              <span id="rival-numeral" class="rival-numeral">Encounter I</span>
+              <h2 id="rival-name">Bramble Row</h2>
+              <span id="rival-state" class="state-chip">Closing</span>
+            </div>
+            <div class="rival-meters">
+              <div class="meter-row">
+                <span class="meter-label">Hull</span>
+                <div class="meter meter-rust"><i id="rival-hull-bar"></i></div>
+                <span id="rival-hull-num" class="meter-num">112</span>
+              </div>
+              <div class="meter-row">
+                <span class="meter-label">Garrison</span>
+                <div class="meter meter-slate"><i id="rival-garrison-bar"></i></div>
+                <span id="rival-garrison-num" class="meter-num">16</span>
+              </div>
+            </div>
+            <div class="rival-foot">
+              <div class="distance-readout"><span>Distance</span><strong id="rival-dist">32</strong><em>m</em></div>
+              <div class="range-pips" aria-hidden="true">
+                <span class="pip pip-cannon"></span><span>48 m guns</span>
+                <span class="pip pip-grapple"></span><span>34 m grapple</span>
+              </div>
+              <p id="objective-line" class="objective-line">Close to 34 m, then grapple.</p>
+            </div>
+          </section>
+
+          <div class="top-right">
+            <div class="resources" aria-label="Resources">
+              <div class="res-cell" data-res="scrap" title="Scrap — repairs and war zeppelins">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l3 2.2 3.6.3 1.3 3.4 2.3 2.8-1.4 3.4.1 3.7-3.3 1.6-2.2 2.8-3.4-.8-3.4.8-2.2-2.8-3.3-1.6.1-3.7L1.8 11.7 4.1 8.3 5.4 4.9l3.6-.3L12 3z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="11.7" r="2.7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+                <span class="res-label">Scrap</span><strong id="res-scrap">42</strong>
+              </div>
+              <div class="res-cell" data-res="supplies" title="Supplies — boarding parties, repairs and recruiting">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16v11H4zM3 6h18v3H3zM9 6V4h6v2M9 12v5m6-5v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+                <span class="res-label">Supplies</span><strong id="res-supplies">38</strong>
+              </div>
+              <div class="res-cell" data-res="fuel" title="Fuel — attack balloons and war zeppelins">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3 4.2 6 6.8 6 10.6A6 6 0 0 1 6 13.6C6 9.8 9 7.2 12 3z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 18.5c-1.8 0-3-1.2-3-2.8 0-1.7 1.5-2.8 3-4.9 1.5 2.1 3 3.2 3 4.9 0 1.6-1.2 2.8-3 2.8z" fill="currentColor" opacity=".55"/></svg>
+                <span class="res-label">Fuel</span><strong id="res-fuel">26</strong>
+              </div>
+              <div class="res-cell" data-res="crew" title="Crew — boarding parties">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 20c.5-4 2.7-6.2 6-6.2s5.5 2.2 6 6.2M16 5.6a3 3 0 0 1 0 5.6M17.2 14.2c2.2.7 3.5 2.7 3.8 5.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                <span class="res-label">Crew</span><strong id="res-crew">24</strong>
+              </div>
+            </div>
+            <div class="top-buttons">
+              <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause" title="Pause (Esc)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5v14M15.5 5v14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+              </button>
+              <button id="btn-help" class="icon-btn" type="button" aria-label="How to play" title="How to play">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 9a3 3 0 1 1 4.6 2.5c-1.2.8-1.8 1.4-1.8 2.7M12 17.7v.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+              </button>
+              <button id="btn-sound" class="icon-btn" type="button" aria-label="Mute sound" title="Mute sound">
+                <svg class="ico-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.3L12 5.4v13.2L7.3 14.5H4zM15.4 9a4.3 4.3 0 0 1 0 6M18 6.5a7.7 7.7 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                <svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.3L12 5.4v13.2L7.3 14.5H4zM16 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <aside class="status-plate" aria-label="Your neighborhood status">
+          <div class="plate-head">
+            <div>
+              <span class="plate-eyebrow">Your neighborhood</span>
+              <h3>Harrow Lane</h3>
+            </div>
+            <span id="district-count" class="district-tag">1 district</span>
+          </div>
+          <div class="meter-row">
+            <span class="meter-label">Hull</span>
+            <div class="meter meter-amber"><i id="hull-bar"></i></div>
+            <span id="hull-num" class="meter-num">100</span>
+          </div>
+          <div class="meter-row">
+            <span class="meter-label">Ground</span>
+            <div class="meter meter-sage"><i id="ground-bar"></i></div>
+            <span id="ground-num" class="meter-num">100%</span>
+          </div>
+          <div class="stability-line">
+            <span class="meter-label">Stability</span>
+            <strong id="stability-text"><i class="dot"></i>Steady</strong>
+          </div>
+          <div class="lift-grid">
+            <div><span>Lift</span><strong id="lift-val">94 t</strong></div>
+            <div><span>Weight</span><strong id="weight-val">74 t</strong></div>
+            <div><span>Altitude</span><strong id="alt-val">22.0 m</strong></div>
+          </div>
+          <p id="altitude-note" class="altitude-note">High enough. Flak line at 21 m.</p>
+        </aside>
+
+        <aside class="alt-gauge" aria-label="Altitude gauge">
+          <span class="alt-gauge-title">Altitude</span>
+          <div class="alt-track">
+            <div class="alt-flak-zone"><span>Flak zone</span></div>
+            <div class="alt-flak-line"><span>21 m</span></div>
+            <div id="alt-marker" class="alt-marker"><strong id="alt-marker-val">22.0</strong></div>
+            <span class="alt-tick" style="--y: 0%">36</span>
+            <span class="alt-tick" style="--y: 32%">28</span>
+            <span class="alt-tick" style="--y: 64%">20</span>
+            <span class="alt-tick" style="--y: 100%">10</span>
+          </div>
+          <span class="alt-hint">Space climb · Shift drop</span>
+          <span class="wind-line" title="Wind pushes both blocks"><i id="wind-arrow" class="wind-arrow" aria-hidden="true"></i><span id="wind-label">Calm</span></span>
+        </aside>
+
+        <section class="workshop-plate" aria-label="Workshop">
+          <div class="workshop-head"><span>Workshop</span><small>Spend what you salvage</small></div>
+          <button id="act-repair" class="work-btn" type="button">
+            <span class="work-key">C</span><span class="work-text"><strong>Patch hull</strong><small>+26 hull · 16 scrap</small></span>
+          </button>
+          <button id="act-ground" class="work-btn" type="button">
+            <span class="work-key">V</span><span class="work-text"><strong>Rebuild ground</strong><small>+14% ground · 20 scrap · 8 supplies</small></span>
+          </button>
+          <button id="act-crew" class="work-btn" type="button">
+            <span class="work-key">X</span><span class="work-text"><strong>Recruit crew</strong><small>+3 crew · 6 supplies</small></span>
+          </button>
+        </section>
+
+        <section id="log-panel" class="log-panel" aria-label="Captain's log">
+          <div class="log-head"><span>Captain's log</span><span class="log-live"><i></i>Live</span></div>
+          <ol id="log-list" class="log-list"></ol>
+          <p class="log-hint">Drag to look · Scroll to zoom · Click a rival to fire</p>
+        </section>
+
+        <div id="boarding-panel" class="boarding-panel" aria-live="polite">
+          <div class="boarding-head">
+            <span class="boarding-tag" id="boarding-tag">Boarding action</span>
+            <strong id="boarding-target">Bramble Row</strong>
+            <span id="boarding-support" class="boarding-support">Support +0%</span>
+          </div>
+          <div class="boarding-bars">
+            <div class="board-side">
+              <span><span id="board-party-label">Your party</span> <strong id="board-party-num">24</strong></span>
+              <div class="meter meter-amber"><i id="board-party-bar"></i></div>
+            </div>
+            <span class="board-vs">vs</span>
+            <div class="board-side board-side-foe">
+              <span><span id="board-militia-label">Militia</span> <strong id="board-militia-num">16</strong></span>
+              <div class="meter meter-rust"><i id="board-militia-bar"></i></div>
+            </div>
+          </div>
+          <div class="board-pick">
+            <p class="board-prompt">Where do your boarders land?</p>
+            <div id="board-zones" class="board-zones">
+              <button class="zone-btn" type="button" data-zone="0" title="Zeppelin lines — cut the rigging: militia hit softer and their guns fall silent">
+                <kbd>1</kbd><span><strong>Zeppelin lines</strong><small>Cut rigging · militia hit softer, guns silent</small></span>
+              </button>
+              <button class="zone-btn" type="button" data-zone="1" title="High street — head-on push: your boarders hit 30% harder">
+                <kbd>2</kbd><span><strong>High street</strong><small>Head-on push · boarders hit 30% harder</small></span>
+              </button>
+              <button class="zone-btn" type="button" data-zone="2" title="Gun deck — spike the guns: landing volley kills 2, grapeshot kills +2">
+                <kbd>3</kbd><span><strong>Gun deck</strong><small>Spike guns · grapeshot +2 kills</small></span>
+              </button>
+            </div>
+          </div>
+          <p id="boarding-note" class="boarding-note">Press <kbd>F</kbd> to rake their line with grapeshot. Keep balloons overhead for support.</p>
+        </div>
+
+        <nav class="action-dock" aria-label="Battle actions">
+          <button id="act-cannons" class="action-btn action-primary" type="button" data-key="F" title="Fire a broadside (F) or click the rival block">
+            <span class="action-key">F</span>
+            <span class="action-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 22h11l9-4.6h4.2v3.2h-3.4L16 25H9.4l5 6.5H8.8L4 25.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="10.5" cy="25.2" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M20 13.5l4.5-2.1 2 1.2M24.5 11.4l1-3.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+            <span class="action-copy"><strong id="act-cannons-label">Broadside</strong><small id="act-cannons-sub">Free · 48 m</small></span>
+            <span class="action-cd"></span>
+          </button>
+          <button id="act-balloon" class="action-btn" type="button" data-key="1" title="Launch an attack hot air balloon (1)">
+            <span class="action-key">1</span>
+            <span class="action-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4c4.8 0 8 3.7 8 8.2 0 3.8-3.5 6.6-6.9 7.4h-2.2C11.5 18.8 8 16 8 12.2 8 7.7 11.2 4 16 4z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 19.6L12.3 24h7.4l-.7-4.4M12.6 24v2.6h6.8V24M16 4v15.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
+            <span class="action-copy"><strong>Fire balloon</strong><small id="act-balloon-sub">1 fuel · 4 aloft</small></span>
+            <span class="action-cd"></span>
+          </button>
+          <button id="act-zeppelin" class="action-btn" type="button" data-key="2" title="Launch a war zeppelin (2)">
+            <span class="action-key">2</span>
+            <span class="action-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 14.5c0-4.1 5.4-7.3 12.3-7.3S29 9.6 29 13.4c0 3.5-4.7 6.4-11 7.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M18 20.6l4.2 4-1.8.7-4.6-4.4M22.2 24.6l1.2 2.8-2.1-.5-1-2.6M9.5 20.4v4.2h6.6v-4.2M9.5 22.3l-2.2-2.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
+            <span class="action-copy"><strong>War zeppelin</strong><small id="act-zeppelin-sub">2 fuel · 6 scrap</small></span>
+            <span class="action-cd"></span>
+          </button>
+          <button id="act-grapple" class="action-btn action-primary" type="button" data-key="R" title="Fire grappling hooks (R) when within 34 m">
+            <span class="action-key">R</span>
+            <span class="action-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 5c3 1.8 5.2 4 6.5 6.8M26 27c-3-1.8-5.2-4-6.5-6.8M5 6c6.2 1.7 9.8 6 11.6 12M27 26c-6.2-1.7-9.8-6-11.6-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M16.5 18.5l-2.4-1 .9-2.1 2.3 1.2.9 2.4-2.2 1.5-2.1-1.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="16" cy="16" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+            <span class="action-copy"><strong id="act-grapple-label">Grapple</strong><small id="act-grapple-sub">Within 34 m</small></span>
+            <span class="action-cd"></span>
+          </button>
+          <button id="act-board" class="action-btn" type="button" data-key="B" title="Send the boarding party (B) once grappled alongside">
+            <span class="action-key">B</span>
+            <span class="action-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 26V13l5-3v16M11 26V9l5-3v20M24 5v21M21 26h6M24 5l7 4.4-7 4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><path d="M18 18h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+            <span class="action-copy"><strong id="act-board-label">Board</strong><small id="act-board-sub">4 supplies · grappled</small></span>
+            <span class="action-cd"></span>
+          </button>
+        </nav>
+
+        <p id="context-hint" class="context-hint"></p>
+
+        <div id="coach" class="coach" hidden>
+          <span id="coach-step" class="coach-step">1 / 5</span>
+          <p id="coach-text" class="coach-text"></p>
+          <button id="coach-skip" class="coach-skip" type="button">Skip tips</button>
+        </div>
+
+        <div class="touch-controls" aria-label="Touch controls">
+          <div class="touch-pad">
+            <button type="button" data-hold="KeyW" class="tp-up" aria-label="Move forward">▲</button>
+            <button type="button" data-hold="KeyA" class="tp-left" aria-label="Move left">◀</button>
+            <button type="button" data-hold="KeyD" class="tp-right" aria-label="Move right">▶</button>
+            <button type="button" data-hold="KeyS" class="tp-down" aria-label="Move back">▼</button>
+          </div>
+          <div class="touch-lift">
+            <button type="button" data-hold="Space" aria-label="Climb">Climb</button>
+            <button type="button" data-hold="ShiftLeft" aria-label="Drop">Drop</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Encounter banner -->
+      <div id="encounter-banner" class="encounter-banner" aria-live="polite">
+        <span id="banner-numeral" class="banner-numeral">Encounter I</span>
+        <h2 id="banner-name">Bramble Row</h2>
+        <p id="banner-flavor">Green shutters, long memories.</p>
+        <div class="banner-rule"><span id="banner-hostile">Hostile block inbound</span></div>
+      </div>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+      <!-- Modals -->
+      <div id="modal-root" class="modal-root" hidden>
+        <div class="modal-backdrop" data-close="true"></div>
+        <section id="modal-card" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+          <button id="modal-close" class="modal-close" type="button" aria-label="Close">×</button>
+          <div id="modal-body" class="modal-body"></div>
+        </section>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
