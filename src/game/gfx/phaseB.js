@@ -28,9 +28,10 @@ varying vec3 vTriNormal;`
     )
     .replace(
       "#include <begin_vertex>",
+      // Object space keeps the rock pattern attached to the island while it drifts.
       `#include <begin_vertex>
-vTriPos = (modelMatrix * vec4(position, 1.0)).xyz;
-vTriNormal = normalize(mat3(modelMatrix) * objectNormal);`
+vTriPos = position;
+vTriNormal = normalize(objectNormal);`
     );
   shader.fragmentShader = shader.fragmentShader
     .replace(
