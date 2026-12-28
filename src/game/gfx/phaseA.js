@@ -7,7 +7,32 @@ import { SUN_DIR } from "../world.js";
 const FOG_BLUE = 0xbcd0dd;
 const FOG_NEAR = 92;
 const FOG_FAR = 440;
-const ENV_INTENSITY = 0.5;
+export const ENV_INTENSITY = 0.5;
+
+// Build a PMREM environment from a sky material. Works with the WebGL
+// renderer's PMREMGenerator and the WebGPU one, so Phase C can reuse it.
+export function buildEnvRT(PMREMClass, renderer, skyGeometry, skyMaterial) {
+  const pmrem = new PMREMClass(renderer);
+  const envScene = new THREE.Scene();
+  // same sky material as the scene, so the sun and cloud light match
+  const skyMesh = new THREE.Mesh(skyGeometry, skyMaterial);
+  skyMesh.frustumCulled = false;
+  envScene.add(skyMesh);
+  // warm ground bounce below the horizon
+  const bounceGeo = new THREE.SphereGeometry(400, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
+  const bounceMat = new THREE.MeshBasicMaterial({ color: 0xb08a5e, side: THREE.BackSide });
+  const bounce = new THREE.Mesh(bounceGeo, bounceMat);
+  envScene.add(bounce);
+  let rt;
+  try {
+    rt = pmrem.fromScene(envScene, 0.04, 0.1, 1200);
+  } finally {
+    pmrem.dispose();
+    bounceGeo.dispose();
+    bounceMat.dispose();
+  }
+  return rt;
+}
 
 function smooth(a, b, x) {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -89,6 +114,7 @@ export function createPhaseA(game, caps) {
   const origFog = fog ? { color: fog.color.getHex(), near: fog.near, far: fog.far } : null;
 
   let envRT = null;
+  let envOn = false;
   let deck = null;
   let deckTexture = null;
 
@@ -98,33 +124,10 @@ export function createPhaseA(game, caps) {
     sun.target.updateMatrixWorld();
   }
 
-  function buildEnv() {
-    const pmrem = new THREE.PMREMGenerator(game.renderer);
-    const envScene = new THREE.Scene();
-    // same sky dome material as the scene, so the sun and cloud light match
-    const skyMesh = new THREE.Mesh(game.world.sky.mesh.geometry, game.world.sky.mat);
-    skyMesh.frustumCulled = false;
-    envScene.add(skyMesh);
-    // warm ground bounce below the horizon
-    const bounceGeo = new THREE.SphereGeometry(400, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
-    const bounceMat = new THREE.MeshBasicMaterial({ color: 0xb08a5e, side: THREE.BackSide });
-    const bounce = new THREE.Mesh(bounceGeo, bounceMat);
-    envScene.add(bounce);
-    let rt;
-    try {
-      rt = pmrem.fromScene(envScene, 0.04, 0.1, 1200);
-    } finally {
-      pmrem.dispose();
-      bounceGeo.dispose();
-      bounceMat.dispose();
-    }
-    return rt;
-  }
-
-  function setPmrem(on) {
+  function applyEnvGL(on) {
     if (on) {
       if (!caps.webgl2) return false;
-      if (!envRT) envRT = buildEnv();
+      if (!envRT) envRT = buildEnvRT(THREE.PMREMGenerator, game.renderer, game.world.sky.mesh.geometry, game.world.sky.mat);
       scene.environment = envRT.texture;
       scene.environmentIntensity = ENV_INTENSITY;
     } else {
@@ -136,6 +139,15 @@ export function createPhaseA(game, caps) {
       scene.environmentIntensity = 1;
     }
     return true;
+  }
+
+  function setPmrem(on) {
+    envOn = on;
+    // While the Phase C pipeline owns the scene, it builds the environment
+    // with its own renderer; the default path is restored when it turns off.
+    const phaseC = game.gfx && game.gfx.phaseC;
+    if (phaseC && phaseC.active) return phaseC.syncEnv(on);
+    return applyEnvGL(on);
   }
 
   function buildDeck() {
@@ -235,5 +247,11 @@ export function createPhaseA(game, caps) {
     }
   }
 
-  return { apply, update, dispose };
+  return {
+    apply,
+    update,
+    dispose,
+    isEnvOn: () => envOn,
+    restoreEnv: () => applyEnvGL(envOn),
+  };
 }

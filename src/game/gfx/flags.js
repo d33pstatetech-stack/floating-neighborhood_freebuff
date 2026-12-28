@@ -11,6 +11,8 @@ export const FLAG_DEFS = [
   { id: "pbrSlots", phase: "B", label: "PBR texture slots", hint: "Load optional /pbr maps; keep old maps when files are missing" },
   { id: "parallaxWindows", phase: "B", label: "Parallax windows", hint: "Room depth behind lit and dark window panes" },
   { id: "swayTrees", phase: "B", label: "Swaying trees", hint: "Wind sway and see-through leaf canopies" },
+  { id: "webgpuPipeline", phase: "C", label: "WebGPU pipeline (experimental)", hint: "TSL post: half-res GTAO, HDR bloom, soft DOF, split-tone ACES. Phase B shader patches pause while on" },
+  { id: "cableClamp", phase: "C", label: "Cable thickness clamp", hint: "Keep thin rigging cables at least about 1 px wide at a distance" },
 ];
 
 function loadValues() {
@@ -36,6 +38,7 @@ export function createFlags({ caps, onApply }) {
   const values = loadValues();
   const warned = new Set();
   const rows = new Map();
+  const tokens = new Map();
 
   const panel = document.createElement("div");
   panel.className = "gfx-panel";
@@ -132,12 +135,11 @@ export function createFlags({ caps, onApply }) {
       syncRow(id);
       return false;
     }
+    const token = (tokens.get(id) || 0) + 1;
+    tokens.set(id, token);
+    let res;
     try {
-      if (onApply(id, on) === false) {
-        values[id] = false;
-        syncRow(id);
-        return false;
-      }
+      res = onApply(id, on);
     } catch (err) {
       warnOnce(id, "setup failed", err);
       values[id] = false;
@@ -145,9 +147,28 @@ export function createFlags({ caps, onApply }) {
       syncRow(id);
       return false;
     }
+    if (res === false) {
+      values[id] = false;
+      syncRow(id);
+      return false;
+    }
     values[id] = on;
     saveValues(values);
     syncRow(id);
+    // Flags with async setup return a promise; revert the flag if it fails
+    // and no newer toggle has happened since.
+    if (res && typeof res.then === "function") {
+      const fail = () => {
+        if (tokens.get(id) !== token) return;
+        values[id] = false;
+        saveValues(values);
+        syncRow(id);
+        warnOnce(id, "setup failed");
+      };
+      res.then((ok) => {
+        if (ok === false) fail();
+      }, fail);
+    }
     return true;
   }
 

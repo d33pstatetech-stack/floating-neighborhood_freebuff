@@ -1217,7 +1217,7 @@ export class Game {
     this.updateHud(t);
     this.gradePass.uniforms.uTime.value = t;
     this.gfx.update(dt, t);
-    this.composer.render();
+    if (!this.gfx.render()) this.composer.render();
   }
 
   updateAmbient(dt, t) {

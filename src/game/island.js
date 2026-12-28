@@ -500,7 +500,9 @@ function buildTopPlateau(ctx) {
       new THREE.Vector3(sx + drift * 2.2 + rr(random, -0.4, 0.4), sy - len, sz + rr(random, -0.45, 0.45)),
     ];
     const curve = new THREE.CatmullRomCurve3(pts);
-    const tube = new THREE.TubeGeometry(curve, 9, rr(random, 0.024, 0.052), 4, false);
+    const rad = rr(random, 0.024, 0.052);
+    const tube = new THREE.TubeGeometry(curve, 9, rad, 4, false);
+    tube.userData.gfxCableRadius = rad;
     rootBatch.addRaw(tube, random() > 0.25 ? rootMat : cableMat);
   }
   // thick anchor chains / cables dangling from the plate
@@ -516,7 +518,9 @@ function buildTopPlateau(ctx) {
       new THREE.Vector3(sx * 0.6 + 0.2, -ISLAND.DEPTH * (t + 0.35), sz * 0.7),
       new THREE.Vector3(sx * 0.45, -ISLAND.DEPTH * (t + 0.5), sz * 0.55),
     ]);
-    rootBatch.addRaw(new THREE.TubeGeometry(curve, 12, 0.038, 5, false), cableMat);
+    const tube = new THREE.TubeGeometry(curve, 12, 0.038, 5, false);
+    tube.userData.gfxCableRadius = 0.038;
+    rootBatch.addRaw(tube, cableMat);
   }
   rootBatch.build(islandRoot, { castShadow: true, receiveShadow: false });
 
@@ -1158,7 +1162,9 @@ function buildRig(ctx, opts) {
       pts.push(new THREE.Vector3(x, EY + RY * f * Math.cos(a), EZ + RZ * f * Math.sin(a)));
     }
     const curve = new THREE.CatmullRomCurve3(pts, true, "centripetal");
-    netBatch.addRaw(new THREE.TubeGeometry(curve, 48, 0.025, 5, true), mats.rope);
+    const rib = new THREE.TubeGeometry(curve, 48, 0.025, 5, true);
+    rib.userData.gfxCableRadius = 0.025;
+    netBatch.addRaw(rib, mats.rope);
   }
   for (const ang of [-0.72, 0.52, 2.26, 3.72]) {
     const pts = [];
@@ -1168,7 +1174,9 @@ function buildRig(ctx, opts) {
       pts.push(new THREE.Vector3(x, EY + RY * f * Math.cos(ang), EZ + RZ * f * Math.sin(ang)));
     }
     const curve = new THREE.CatmullRomCurve3(pts, false, "centripetal");
-    netBatch.addRaw(new THREE.TubeGeometry(curve, 40, 0.018, 4, false), mats.rope);
+    const rib = new THREE.TubeGeometry(curve, 40, 0.018, 4, false);
+    rib.userData.gfxCableRadius = 0.018;
+    netBatch.addRaw(rib, mats.rope);
   }
   // nose cone and mooring ring
   netBatch.add(cylinderGeo(0.72, 1, 16), mats.truss, mat(-RX + 0.06, EY, EZ, 0, 0, Math.PI / 2, 0.34, 0.44, 0.34));

@@ -86,6 +86,18 @@ export class Batcher {
   build(parent, { castShadow = true, receiveShadow = true } = {}) {
     const meshes = [];
     for (const bucket of this.buckets.values()) {
+      // Cables carry their base tube radius per vertex (gfx cableClamp flag).
+      let hasCable = false;
+      for (const g of bucket.geos) if (g.userData && g.userData.gfxCableRadius > 0) hasCable = true;
+      if (hasCable) {
+        for (const g of bucket.geos) {
+          const count = g.attributes.position.count;
+          const rad = (g.userData && g.userData.gfxCableRadius) || 0;
+          const arr = new Float32Array(count);
+          if (rad > 0) arr.fill(rad);
+          g.setAttribute("aCable", new THREE.BufferAttribute(arr, 1));
+        }
+      }
       const merged = bucket.geos.length === 1 ? bucket.geos[0] : BufferGeometryUtils.mergeGeometries(bucket.geos, false);
       if (!merged) continue;
       const mesh = new THREE.Mesh(merged, bucket.material);
@@ -119,6 +131,7 @@ export function addRope(batch, a, b, radius, material, sag = 0.6, segments = 16)
   mid.y -= sag;
   const curve = new THREE.CatmullRomCurve3([a.clone(), mid, b.clone()], false, "catmullrom", 0.35);
   const tube = new THREE.TubeGeometry(curve, segments, radius, 5, false);
+  tube.userData.gfxCableRadius = radius;
   batch.addRaw(tube, material);
 }
 
