@@ -31,7 +31,7 @@ import {
   createFlagTexture,
 } from "./textures.js";
 
-export const ISLAND = { RX: 5.35, RZ: 3.95, DEPTH: 6.25, ENV_Y: 8.35, ENV_Z: -0.35, ENV_RX: 6.25, ENV_RY: 2.35, ENV_RZ: 2.5 };
+export const ISLAND = { RX: 6.05, RZ: 4.55, P: 3.2, DEPTH: 6.65, ENV_Y: 8.35, ENV_Z: -0.35, ENV_RX: 6.25, ENV_RY: 2.35, ENV_RZ: 2.5 };
 
 function finTexture(look) {
   const c = document.createElement("canvas");
@@ -86,11 +86,14 @@ function planeUV(geo, halfW, halfD) {
 
 function makeOutline(seed) {
   const N = 72;
+  const P = ISLAND.P;
   const pts = [];
   for (let i = 0; i < N; i++) {
     const a = (i / N) * Math.PI * 2;
-    const n = 1 + 0.05 * Math.sin(3 * a + seed * 1.7) + 0.032 * Math.sin(6 * a + seed * 2.3) + 0.018 * Math.sin(11 * a + seed * 0.9);
-    pts.push({ x: ISLAND.RX * n * Math.cos(a), z: ISLAND.RZ * n * Math.sin(a) });
+    const n = 1 + 0.032 * Math.sin(3 * a + seed * 1.7) + 0.02 * Math.sin(6 * a + seed * 2.3) + 0.012 * Math.sin(11 * a + seed * 0.9);
+    // rounded rectangle (superellipse) so the rim keeps room for corner buildings
+    const r = Math.pow(Math.pow(Math.abs(Math.cos(a)), P) + Math.pow(Math.abs(Math.sin(a)), P), -1 / P) * n;
+    pts.push({ x: ISLAND.RX * r * Math.cos(a), z: ISLAND.RZ * r * Math.sin(a) });
   }
   return pts;
 }
@@ -230,9 +233,9 @@ function addHouse(ctx, baseM, cfg) {
   addWindow(ctx, sideLeft, -d * 0.2, winY, 0.82, false, false);
   addWindow(ctx, sideLeft, d * 0.2, winY, 0.82, lit > 1, false);
 
-  // side air conditioner
-  B(mats.concrete, w / 2 + 0.2, 0.32, -d * 0.12, 0.34, 0.32, 0.32);
-  batch.add(cylinderGeo(1, 1, 10), mats.iron, mul(baseM, mat(w / 2 + 0.38, 0.34, -d * 0.12, 0, 0, Math.PI / 2, 0.11, 0.035, 0.11)));
+  // back-wall air conditioner
+  B(mats.concrete, -0.28 * w, 0.32, -d / 2 - 0.2, 0.34, 0.32, 0.32);
+  batch.add(cylinderGeo(1, 1, 10), mats.iron, mul(baseM, mat(-0.28 * w, 0.34, -d / 2 - 0.38, Math.PI / 2, 0, 0, 0.11, 0.035, 0.11)));
 
   // flower box under left front window
   const fbX = winXs[0];
@@ -292,7 +295,7 @@ function addTree(ctx, x, z, size = 1) {
 
 function addCannon(ctx, cfg) {
   const { islandRoot, mats, rigMats, seed } = ctx;
-  const { x, z, yaw, scale = 1, index = 0, accentMat } = cfg;
+  const { x, z, yaw, scale = 1, index = 0, accentMat, mirror = 1 } = cfg;
   const g = new THREE.Group();
   g.position.set(x, 0.02, z);
   g.rotation.y = yaw;
@@ -362,23 +365,26 @@ function addCannon(ctx, cfg) {
   const base = mat(x, 0.02, z, 0, yaw, 0);
   const sandMat = new Batcher();
   for (let layer = 0; layer < 2; layer++) {
-    const count = layer === 0 ? 6 : 4;
+    const count = layer === 0 ? 5 : 4;
+    const rad = 0.72 + layer * 0.06;
+    const half = layer === 0 ? 0.56 : 0.42;
+    const ex = layer === 0 ? 0.34 : 0.31;
+    const ez = layer === 0 ? 0.21 : 0.18;
     for (let i = 0; i < count; i++) {
-      const a = (i - (count - 1) / 2) * 0.32;
-      const rad = 1.05 + layer * 0.06;
-      const bx = Math.sin(a) * rad;
-      const bz = 0.22 + Math.cos(a) * rad;
+      const a = (i - (count - 1) / 2) * ((2 * half) / (count - 1));
+      const bx = Math.sin(a) * rad * mirror;
+      const bz = 0.12 + Math.cos(a) * rad;
       const by = 0.14 + layer * 0.22;
-      sandMat.add(UNIT_SPHERE_LO, mats.sandbag, mul(base, mat(bx, by, bz, 0, -a, 0, 0.36, 0.16, 0.22)));
-      sandMat.add(UNIT_SPHERE_LO, mats.sandbag, mul(base, mat(bx, by + 0.06, bz, 0, -a, 0, 0.33, 0.13, 0.19)));
+      sandMat.add(UNIT_SPHERE_LO, mats.sandbag, mul(base, mat(bx, by, bz, 0, -a * mirror, 0, ex, 0.15, ez)));
+      sandMat.add(UNIT_SPHERE_LO, mats.sandbag, mul(base, mat(bx, by + 0.055, bz, 0, -a * mirror, 0, ex * 0.92, 0.125, ez * 0.88)));
     }
   }
   // ammo crate + cannonball pile
-  sandMat.add(UNIT_BOX, mats.crate, mul(base, mat(-0.95, 0.2, 0.72, 0, 0.3, 0, 0.42, 0.36, 0.36)));
+  sandMat.add(UNIT_BOX, mats.crate, mul(base, mat(-0.74 * mirror, 0.19, 0.42, 0, 0.3 * mirror, 0, 0.4, 0.34, 0.34)));
   for (let i = 0; i < 5; i++) {
     const row = i < 3 ? 0 : 1;
-    const px = 0.92 + (i - row * 2.5) * 0.11;
-    sandMat.add(UNIT_SPHERE_LO, mats.ironDark, mul(base, mat(px, 0.12 + row * 0.16, 0.82, 0, 0, 0, 0.095, 0.095, 0.095)));
+    const px = 0.72 + (i - row * 2.5 - 1) * 0.11;
+    sandMat.add(UNIT_SPHERE_LO, mats.ironDark, mul(base, mat(px * mirror, 0.115 + row * 0.16, 0.46, 0, 0, 0, 0.095, 0.095, 0.095)));
   }
   sandMat.build(islandRoot, { castShadow: true, receiveShadow: true });
 
@@ -419,20 +425,20 @@ function buildTopPlateau(ctx) {
   // road, curbs and sidewalks
   const zFunc = (x) => roadZ(x, seed);
   const asphaltMat = new THREE.MeshStandardMaterial({ map: assets.asphalt, roughness: 0.94, metalness: 0.02 });
-  const road = new THREE.Mesh(addRibbonGeometry(-5.72, 5.72, 0.6, zFunc, 0.024, 1), asphaltMat);
+  const road = new THREE.Mesh(addRibbonGeometry(-5.35, 5.35, 0.6, zFunc, 0.024, 1), asphaltMat);
   road.receiveShadow = true;
   islandRoot.add(road);
 
   const walkMat = new THREE.MeshStandardMaterial({ map: assets.concrete, color: 0xc6bfb0, roughness: 0.95 });
-  const walkA = new THREE.Mesh(addRibbonGeometry(-5.55, 5.55, 0.11, (x) => zFunc(x) + 0.74, 0.028, 1), walkMat);
-  const walkB = new THREE.Mesh(addRibbonGeometry(-5.55, 5.55, 0.11, (x) => zFunc(x) - 0.74, 0.028, 1), walkMat);
+  const walkA = new THREE.Mesh(addRibbonGeometry(-5.2, 5.2, 0.11, (x) => zFunc(x) + 0.74, 0.028, 1), walkMat);
+  const walkB = new THREE.Mesh(addRibbonGeometry(-5.2, 5.2, 0.11, (x) => zFunc(x) - 0.74, 0.028, 1), walkMat);
   walkA.receiveShadow = true;
   walkB.receiveShadow = true;
   islandRoot.add(walkA, walkB);
   // curb strips
   const curbMat = new THREE.MeshStandardMaterial({ color: 0x8d877b, roughness: 0.95 });
   for (const side of [-1, 1]) {
-    const curb = new THREE.Mesh(addRibbonGeometry(-5.58, 5.58, 0.04, (x) => zFunc(x) + side * 0.63, 0.042, 1), curbMat);
+    const curb = new THREE.Mesh(addRibbonGeometry(-5.23, 5.23, 0.04, (x) => zFunc(x) + side * 0.63, 0.042, 1), curbMat);
     curb.receiveShadow = true;
     islandRoot.add(curb);
   }
@@ -728,8 +734,8 @@ function addCar(batch, mats, x, z, yaw, color) {
 
 function addSwingSet(ctx) {
   const { batch, islandRoot, mats, random } = ctx;
-  const cx = 0.04;
-  const cz = 2.88;
+  const cx = -0.03;
+  const cz = 2.86;
   const topY = 1.58;
   const half = 0.7;
   const legMat = mats.iron;
@@ -837,11 +843,11 @@ export function createFloatingNeighborhood(opts) {
 
   // houses
   const houses = [
-    { x: -3.32, z: -2.2, w: 2.15, d: 1.65, h: 1.3, roofH: 0.62, ridge: "z", rot: 0.02, wall: 0, roof: 1, door: 0, lit: 2 },
-    { x: 0.12, z: -2.42, w: 2.42, d: 1.72, h: 1.42, roofH: 0.7, ridge: "x", rot: -0.03, wall: 1, roof: 0, door: 1, lit: 2 },
-    { x: 3.38, z: -2.12, w: 2.12, d: 1.62, h: 1.28, roofH: 0.58, ridge: "x", rot: 0.05, wall: 2, roof: 2, door: 2, lit: 1 },
-    { x: -2.55, z: 2.14, w: 2.48, d: 1.72, h: 1.42, roofH: 0.67, ridge: "z", rot: Math.PI + 0.03, wall: 4, roof: 1, door: 3, lit: 2 },
-    { x: 2.28, z: 2.1, w: 2.15, d: 1.62, h: 1.25, roofH: 0.56, ridge: "x", rot: Math.PI - 0.04, wall: 0, roof: 3, door: 4, lit: 1 },
+    { x: -3.0, z: -2.2, w: 2.06, d: 1.6, h: 1.3, roofH: 0.62, ridge: "z", rot: 0.02, wall: 0, roof: 1, door: 0, lit: 2 },
+    { x: 0.1, z: -2.42, w: 2.36, d: 1.7, h: 1.42, roofH: 0.7, ridge: "x", rot: -0.03, wall: 1, roof: 0, door: 1, lit: 2 },
+    { x: 3.06, z: -2.1, w: 2.06, d: 1.6, h: 1.28, roofH: 0.58, ridge: "x", rot: 0.05, wall: 2, roof: 2, door: 2, lit: 1 },
+    { x: -2.28, z: 2.1, w: 2.3, d: 1.66, h: 1.42, roofH: 0.67, ridge: "z", rot: Math.PI + 0.03, wall: 4, roof: 1, door: 3, lit: 2 },
+    { x: 2.1, z: 2.08, w: 2.12, d: 1.58, h: 1.25, roofH: 0.56, ridge: "x", rot: Math.PI - 0.04, wall: 0, roof: 3, door: 4, lit: 1 },
   ];
   houses.forEach((h, i) => {
     addHouse(ctx, mat(h.x, 0.025, h.z, 0, h.rot, 0, 0.98), {
@@ -858,20 +864,20 @@ export function createFloatingNeighborhood(opts) {
   });
 
   // trees and hedges
-  addTree(ctx, -4.48, -0.92, 0.92);
-  addTree(ctx, 4.73, -2.18, 0.8);
-  addTree(ctx, -4.38, 1.72, 0.86);
-  addTree(ctx, 4.46, 1.42, 0.84);
-  addTree(ctx, 4.75, -0.28, 0.72);
-  addTree(ctx, -4.75, 0.65, 0.62);
+  addTree(ctx, -4.45, -2.55, 0.84);
+  addTree(ctx, 4.65, -2.75, 0.76);
+  addTree(ctx, 3.98, 2.85, 0.74);
+  addTree(ctx, -1.2, 3.55, 0.78);
+  addTree(ctx, 1.1, 3.75, 0.68);
+  addTree(ctx, -3.05, -3.5, 0.6);
   const bushSpots = [
-    [-3.82, -1.27, 0.28],
-    [-1.52, -1.3, 0.24],
-    [1.42, -1.42, 0.27],
-    [3.22, -1.22, 0.25],
-    [-1.08, 1.28, 0.24],
-    [1.02, 1.28, 0.23],
-    [0.55, 1.35, 0.2],
+    [-5.0, -1.7, 0.26],
+    [-1.55, -1.2, 0.22],
+    [1.62, -1.3, 0.24],
+    [4.5, -1.75, 0.24],
+    [-0.55, 2.2, 0.2],
+    [0.45, 2.25, 0.2],
+    [0, 3.65, 0.2],
   ];
   bushSpots.forEach(([x, z, s], i) => {
     batch.add(UNIT_ICO, i % 2 ? mats.leafB : mats.leafC, mat(x, 0.02 + s * 0.8, z, random(), random() * 2, 0, s, s * 0.8, s * 1.1));
@@ -879,10 +885,13 @@ export function createFloatingNeighborhood(opts) {
 
   // utility poles and sagging wires
   const zFunc = (x) => roadZ(x, seed);
-  const poleXs = [-4.25, -0.95, 2.75];
+  const poleSpots = [
+    { x: -4.35, z: -1.6 },
+    { x: -1.45, z: zFunc(-1.45) - 1.05 },
+    { x: 1.15, z: zFunc(1.15) - 1.05 },
+  ];
   const poleTops = [];
-  poleXs.forEach((px, i) => {
-    const pz = zFunc(px) - 1.05;
+  poleSpots.forEach(({ x: px, z: pz }, i) => {
     batch.add(cylinderGeo(0.72, 1, 8), mats.wood, mat(px, 1.38, pz, 0, 0, 0.012 * (i - 1), 0.11, 2.7, 0.11));
     batch.add(UNIT_BOX, mats.wood, mat(px, 2.42, pz, 0, 0, 0, 1.0, 0.085, 0.095));
     batch.add(UNIT_BOX, mats.wood, mat(px, 2.16, pz, 0, 0, 0, 0.66, 0.07, 0.08));
@@ -902,65 +911,64 @@ export function createFloatingNeighborhood(opts) {
     }
   }
   // service drop to the center house
-  addRope(batch, poleTops[1].clone().add(new THREE.Vector3(0, 0, 0.03)), new THREE.Vector3(0.42, 2.05, -1.58), 0.016, mats.rope, 0.14, 10);
+  addRope(batch, poleTops[1].clone().add(new THREE.Vector3(0, 0, 0.03)), new THREE.Vector3(0.42, 1.74, -1.6), 0.016, mats.rope, 0.14, 10);
 
   // parked cars along the road
   const slopeAt = (x) => (roadZ(x + 0.1, seed) - roadZ(x - 0.1, seed)) / 0.2;
-  addCar(batch, mats, 3.58, zFunc(3.58) + 0.87, -Math.atan(slopeAt(3.58)), 0x566a6c);
-  addCar(batch, mats, -4.0, zFunc(-4.0) + 0.88, -Math.atan(slopeAt(-4.0)) + Math.PI, 0x9a6a48);
+  addCar(batch, mats, -0.1, zFunc(-0.1) + 0.86, -Math.atan(slopeAt(-0.1)), 0x9a6a48);
 
   // white picket fences framing the center yard
-  addPicketFence(batch, mats, -1.19, 1.55, -1.19, 2.84);
-  addPicketFence(batch, mats, 1.18, 1.55, 1.18, 2.84);
+  addPicketFence(batch, mats, -0.875, 1.52, -0.875, 2.8);
+  addPicketFence(batch, mats, 0.8, 1.52, 0.8, 2.8);
   // little side fence by the back-left house
-  addPicketFence(batch, mats, -1.22, -3.0, -1.22, -1.48);
+  addPicketFence(batch, mats, -1.525, -2.95, -1.525, -1.55);
 
   // mailboxes, bins, garden bits
   const propMat = mats.wood;
-  for (const [mx, mz] of [[-1.62, 1.24], [1.64, 1.22]]) {
+  for (const [mx, mz] of [[-0.59, 1.77], [0.51, 1.72]]) {
     batch.add(UNIT_BOX, propMat, mat(mx, 0.42, mz, 0, 0, 0, 0.07, 0.8, 0.07));
     batch.add(UNIT_BOX, mats.iron, mat(mx, 0.84, mz, 0, 0.2, 0, 0.3, 0.19, 0.2));
     batch.add(UNIT_BOX, mats.accent, mat(mx + 0.15, 0.88, mz, 0, 0.2, 0, 0.02, 0.12, 0.04));
   }
-  for (const [bx, bz] of [[-4.45, -1.45], [4.52, 0.86], [-3.92, 2.95], [4.0, 3.0]]) {
+  for (const [bx, bz] of [[-4.45, -1.55], [5.27, -0.84], [-3.92, 3.05], [3.6, 3.25]]) {
     batch.add(cylinderGeo(1, 0.88, 12), mats.iron, mat(bx, 0.26, bz, 0, 0, 0, 0.19, 0.44, 0.19));
     batch.add(cylinderGeo(1, 1, 12), mats.ironDark, mat(bx, 0.49, bz, 0, 0, 0, 0.21, 0.045, 0.21));
   }
   // fire hydrant
-  batch.add(cylinderGeo(0.86, 1, 10), mats.accent, mat(-4.05, 0.18, 1.35, 0, 0, 0, 0.095, 0.36, 0.095));
-  batch.add(UNIT_SPHERE, mats.accent, mat(-4.05, 0.39, 1.35, 0, 0, 0, 0.11, 0.09, 0.11));
-  batch.add(cylinderGeo(1, 1, 8), mats.accent, mat(-4.05, 0.26, 1.35, 0, 0, Math.PI / 2, 0.055, 0.34, 0.055));
+  batch.add(cylinderGeo(0.86, 1, 10), mats.accent, mat(-3.45, 0.18, 3.5, 0, 0, 0, 0.095, 0.36, 0.095));
+  batch.add(UNIT_SPHERE, mats.accent, mat(-3.45, 0.39, 3.5, 0, 0, 0, 0.11, 0.09, 0.11));
+  batch.add(cylinderGeo(1, 1, 8), mats.accent, mat(-3.45, 0.26, 3.5, 0, 0, Math.PI / 2, 0.055, 0.34, 0.055));
 
   // the swing set (legs + top bar batched, seats dynamic)
   const swings = addSwingSet(ctx);
 
   // small radio mast on the center roof
-  batch.add(cylinderGeo(0.55, 1, 6), mats.ironDark, mat(0.12, 3.08, -2.42, 0, 0, 0, 0.045, 1.7, 0.045));
-  batch.add(UNIT_BOX, mats.ironDark, mat(0.12, 3.55, -2.42, 0, 0.3, 0, 0.5, 0.035, 0.035));
+  batch.add(cylinderGeo(0.55, 1, 6), mats.ironDark, mat(0.1, 3.08, -2.42, 0, 0, 0, 0.045, 1.7, 0.045));
+  batch.add(UNIT_BOX, mats.ironDark, mat(0.1, 3.55, -2.42, 0, 0.3, 0, 0.5, 0.035, 0.035));
 
   // flags (poles batched; cloth dynamic)
   const flags = [];
-  flags.push(addFlag(ctx, { x: -4.52, z: -0.55, poleH: 3.05, w: 1.08, h: 0.66, yaw: 0.22, texture: flagTex, phase: 0.4 }));
-  flags.push(addFlag(ctx, { x: 4.38, z: -1.18, poleH: 2.15, w: 0.68, h: 0.4, yaw: 0.08, texture: flagTex, phase: 2.1 }));
+  flags.push(addFlag(ctx, { x: -4.95, z: -2.5, poleH: 3.05, w: 1.08, h: 0.66, yaw: 0.22, texture: flagTex, phase: 0.4 }));
+  flags.push(addFlag(ctx, { x: 4.43, z: -1.28, poleH: 2.15, w: 0.68, h: 0.4, yaw: 0.08, texture: flagTex, phase: 2.1 }));
 
   // crew scattered around yards, porches and guns
   const peopleSpots = [
-    [-4.2, 1.55, 0.7, 2],
-    [4.22, 0.72, -0.8, 2],
-    [-1.62, 0.92, 0.15, 0],
-    [1.55, 0.95, 3.1, 1],
-    [-0.78, 2.2, 0.5, 2],
-    [0.86, 2.35, -0.4, 0],
-    [-0.32, 3.42, 0.1, 2],
-    [0.55, 3.45, 2.8, 1],
-    [-1.38, 1.75, 1.3, 0],
-    [1.42, 1.8, -1.4, 2],
-    [-3.98, -0.62, 0.2, 0],
-    [3.95, -0.62, 2.9, 1],
-    [-0.55, 1.08, 2.4, 0],
-    [0.62, 1.1, -0.3, 2],
-    [-4.12, 2.95, 0.9, 0],
-    [4.2, 2.92, 2.1, 0],
+    [-2.4, 0.15, 0.7, 2],
+    [3.5, 1.8, -0.8, 2],
+    [-1.32, 0.47, 0.15, 0],
+    [1.15, 0.5, 3.1, 1],
+    [-0.15, 1.95, 0.5, 2],
+    [1.05, 3.2, -0.4, 0],
+    [0.45, 3.45, 0.1, 2],
+    [-0.45, 3.5, 2.8, 1],
+    [-1.7, 3.75, 1.3, 0],
+    [1.6, 3.7, -1.4, 2],
+    [-2.3, -0.3, 0.2, 0],
+    [4.85, -1.27, 2.9, 1],
+    [-1.95, 0.0, 2.4, 0],
+    [-1.7, -0.4, -0.3, 2],
+    [-4.42, 2.95, 0.9, 0],
+    [4.55, 2.92, 2.1, 0],
   ];
   if (full) {
     peopleSpots.forEach(([x, z, rot, pose], i) => {
@@ -973,10 +981,10 @@ export function createFloatingNeighborhood(opts) {
   }
 
   // extra crates, barrels and sandbag stacks near the rim
-  batch.add(UNIT_BOX, mats.crate, mat(-4.5, 0.22, 0.95, 0, 0.2, 0, 0.5, 0.4, 0.45));
-  batch.add(UNIT_BOX, mats.crate, mat(-4.46, 0.52, 0.98, 0, 0.5, 0, 0.36, 0.22, 0.34));
-  batch.add(UNIT_BOX, mats.crate, mat(4.55, 0.2, 0.68, 0, 0.1, 0, 0.44, 0.36, 0.42));
-  batch.add(cylinderGeo(1, 0.92, 10), mats.pipe, mat(3.95, 0.22, 0.35, 0, 0, 0, 0.16, 0.44, 0.16));
+  batch.add(UNIT_BOX, mats.crate, mat(-5.25, 0.22, -1.1, 0, 0.2, 0, 0.5, 0.4, 0.45));
+  batch.add(UNIT_BOX, mats.crate, mat(-5.21, 0.52, -1.13, 0, 0.5, 0, 0.36, 0.22, 0.34));
+  batch.add(UNIT_BOX, mats.crate, mat(2.45, 0.2, 0.1, 0, 0.1, 0, 0.44, 0.36, 0.42));
+  batch.add(cylinderGeo(1, 0.92, 10), mats.pipe, mat(1.85, 0.22, 0.15, 0, 0, 0, 0.16, 0.44, 0.16));
 
   batch.build(islandRoot, { castShadow: true, receiveShadow: true });
 
@@ -984,14 +992,14 @@ export function createFloatingNeighborhood(opts) {
   const cannons = [];
   const cannonSpecs = full
     ? [
-        { x: -4.16, z: 2.55, yaw: -0.58 },
-        { x: 4.22, z: 2.5, yaw: 0.58 },
-        { x: -4.72, z: 0.18, yaw: -1.4 },
-        { x: 4.72, z: 0.05, yaw: 1.4 },
+        { x: -4.2, z: 1.45, yaw: -0.85, mirror: 1 },
+        { x: 4.05, z: 1.35, yaw: 0.8, mirror: -1 },
+        { x: -3.8, z: -0.1, yaw: -1.6, mirror: 1 },
+        { x: 4.0, z: 0.1, yaw: 1.7, mirror: -1 },
       ]
     : [
-        { x: -4.2, z: 2.42, yaw: -0.62 },
-        { x: 4.22, z: 2.38, yaw: 0.62 },
+        { x: -4.2, z: 1.45, yaw: -0.85, mirror: 1 },
+        { x: 4.05, z: 1.35, yaw: 0.8, mirror: -1 },
       ];
   cannonSpecs.forEach((spec, i) => {
     cannons.push(addCannon(ctx, { ...spec, index: i, scale: specScaleForCannon(i), accentMat: mats.accent }));
@@ -1116,7 +1124,7 @@ export function createFloatingNeighborhood(opts) {
 }
 
 function specScaleForCannon(i) {
-  return i < 2 ? 0.94 : 0.98;
+  return i < 2 ? 0.84 : 0.86;
 }
 
 function buildRig(ctx, opts) {
