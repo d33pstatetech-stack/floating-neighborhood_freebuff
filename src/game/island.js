@@ -33,6 +33,20 @@ import {
 
 export const ISLAND = { RX: 6.05, RZ: 4.55, P: 3.2, DEPTH: 6.65, ENV_Y: 8.35, ENV_Z: -0.35, ENV_RX: 6.25, ENV_RY: 2.35, ENV_RZ: 2.5 };
 
+// Suspension-rig anchor feet on the plateau (shared by the rig cables and the rope API).
+const RIG_ANCHORS = [
+  [-4.72, -1.0],
+  [-4.55, 2.95],
+  [-2.9, 3.38],
+  [3.15, 3.4],
+  [5.42, 0.35],
+  [4.8, -1.02],
+  [3.15, -3.32],
+  [-2.45, -3.4],
+  [0, 3.9],
+  [0, -3.68],
+];
+
 function finTexture(look) {
   const c = document.createElement("canvas");
   c.width = 256;
@@ -233,9 +247,9 @@ function addHouse(ctx, baseM, cfg) {
   addWindow(ctx, sideLeft, -d * 0.2, winY, 0.82, false, false);
   addWindow(ctx, sideLeft, d * 0.2, winY, 0.82, lit > 1, false);
 
-  // back-wall air conditioner
-  B(mats.concrete, -0.28 * w, 0.32, -d / 2 - 0.2, 0.34, 0.32, 0.32);
-  batch.add(cylinderGeo(1, 1, 10), mats.iron, mul(baseM, mat(-0.28 * w, 0.34, -d / 2 - 0.38, Math.PI / 2, 0, 0, 0.11, 0.035, 0.11)));
+  // back-wall air conditioner resting on the ground
+  B(mats.concrete, -0.28 * w, 0.16, -d / 2 - 0.2, 0.34, 0.32, 0.32);
+  batch.add(cylinderGeo(1, 1, 10), mats.iron, mul(baseM, mat(-0.28 * w, 0.18, -d / 2 - 0.38, Math.PI / 2, 0, 0, 0.11, 0.035, 0.11)));
 
   // flower box under left front window
   const fbX = winXs[0];
@@ -869,15 +883,15 @@ export function createFloatingNeighborhood(opts) {
   addTree(ctx, 3.98, 2.85, 0.74);
   addTree(ctx, -1.2, 3.55, 0.78);
   addTree(ctx, 1.1, 3.75, 0.68);
-  addTree(ctx, -3.05, -3.5, 0.6);
+  addTree(ctx, -3.05, -3.53, 0.6);
   const bushSpots = [
-    [-5.0, -1.7, 0.26],
+    [-4.8, -2.0, 0.26],
     [-1.55, -1.2, 0.22],
     [1.62, -1.3, 0.24],
     [4.5, -1.75, 0.24],
     [-0.55, 2.2, 0.2],
     [0.45, 2.25, 0.2],
-    [0, 3.65, 0.2],
+    [-0.7, 3.62, 0.2],
   ];
   bushSpots.forEach(([x, z, s], i) => {
     batch.add(UNIT_ICO, i % 2 ? mats.leafB : mats.leafC, mat(x, 0.02 + s * 0.8, z, random(), random() * 2, 0, s, s * 0.8, s * 1.1));
@@ -930,7 +944,7 @@ export function createFloatingNeighborhood(opts) {
     batch.add(UNIT_BOX, mats.iron, mat(mx, 0.84, mz, 0, 0.2, 0, 0.3, 0.19, 0.2));
     batch.add(UNIT_BOX, mats.accent, mat(mx + 0.15, 0.88, mz, 0, 0.2, 0, 0.02, 0.12, 0.04));
   }
-  for (const [bx, bz] of [[-4.45, -1.55], [5.27, -0.84], [-3.92, 3.05], [3.6, 3.25]]) {
+  for (const [bx, bz] of [[-4.45, -1.55], [5.27, -0.84], [-3.92, 3.05], [3.62, 3.05]]) {
     batch.add(cylinderGeo(1, 0.88, 12), mats.iron, mat(bx, 0.26, bz, 0, 0, 0, 0.19, 0.44, 0.19));
     batch.add(cylinderGeo(1, 1, 12), mats.ironDark, mat(bx, 0.49, bz, 0, 0, 0, 0.21, 0.045, 0.21));
   }
@@ -959,16 +973,16 @@ export function createFloatingNeighborhood(opts) {
     [1.15, 0.5, 3.1, 1],
     [-0.15, 1.95, 0.5, 2],
     [1.05, 3.2, -0.4, 0],
-    [0.45, 3.45, 0.1, 2],
-    [-0.45, 3.5, 2.8, 1],
+    [0.4, 3.5, 0.1, 2],
+    [0.5, 3.95, 2.8, 1],
     [-1.7, 3.75, 1.3, 0],
     [1.6, 3.7, -1.4, 2],
     [-2.3, -0.3, 0.2, 0],
-    [4.85, -1.27, 2.9, 1],
+    [4.95, -1.42, 2.9, 1],
     [-1.95, 0.0, 2.4, 0],
     [-1.7, -0.4, -0.3, 2],
-    [-4.42, 2.95, 0.9, 0],
-    [4.55, 2.92, 2.1, 0],
+    [-2.4, 3.3, 0.9, 0],
+    [2.75, 3.65, 2.1, 0],
   ];
   if (full) {
     peopleSpots.forEach(([x, z, rot, pose], i) => {
@@ -981,8 +995,8 @@ export function createFloatingNeighborhood(opts) {
   }
 
   // extra crates, barrels and sandbag stacks near the rim
-  batch.add(UNIT_BOX, mats.crate, mat(-5.25, 0.22, -1.1, 0, 0.2, 0, 0.5, 0.4, 0.45));
-  batch.add(UNIT_BOX, mats.crate, mat(-5.21, 0.52, -1.13, 0, 0.5, 0, 0.36, 0.22, 0.34));
+  batch.add(UNIT_BOX, mats.crate, mat(-5.15, 0.22, -1.4, 0, 0.2, 0, 0.5, 0.4, 0.45));
+  batch.add(UNIT_BOX, mats.crate, mat(-5.11, 0.52, -1.43, 0, 0.5, 0, 0.36, 0.22, 0.34));
   batch.add(UNIT_BOX, mats.crate, mat(2.45, 0.2, 0.1, 0, 0.1, 0, 0.44, 0.36, 0.42));
   batch.add(cylinderGeo(1, 0.92, 10), mats.pipe, mat(1.85, 0.22, 0.15, 0, 0, 0, 0.16, 0.44, 0.16));
 
@@ -1030,17 +1044,7 @@ export function createFloatingNeighborhood(opts) {
     swings,
     propellers,
     beacons,
-    anchorPoints: [
-      new THREE.Vector3(-4.72, 0.18, -1.0),
-      new THREE.Vector3(-4.6, 0.18, 1.62),
-      new THREE.Vector3(-2.9, 0.18, 3.25),
-      new THREE.Vector3(2.9, 0.18, 3.25),
-      new THREE.Vector3(4.6, 0.18, 1.55),
-      new THREE.Vector3(4.72, 0.18, -1.0),
-      new THREE.Vector3(3.2, 0.18, -3.15),
-      new THREE.Vector3(-3.2, 0.18, -3.15),
-      new THREE.Vector3(0, 0.18, 3.72),
-    ],
+    anchorPoints: RIG_ANCHORS.slice(0, 9).map(([x, z]) => new THREE.Vector3(x, 0.18, z)),
     anchors: [
       new THREE.Object3D(),
       new THREE.Object3D(),
@@ -1341,19 +1345,8 @@ function buildRig(ctx, opts) {
   }
 
   // main suspension cables to the rim of the block
-  const anchors = [
-    [-4.72, 0.16, -1.0],
-    [-4.58, 0.16, 1.6],
-    [-2.9, 0.16, 3.22],
-    [2.9, 0.16, 3.22],
-    [4.58, 0.16, 1.55],
-    [4.72, 0.16, -1.0],
-    [3.2, 0.16, -3.12],
-    [-3.2, 0.16, -3.12],
-    [0, 0.16, 3.68],
-    [0, 0.16, -3.68],
-  ];
-  anchors.forEach(([ax, ay, az], i) => {
+  RIG_ANCHORS.forEach(([ax, az], i) => {
+    const ay = 0.16;
     const tx = Math.max(-halfX, Math.min(halfX, ax * 0.66));
     const tz = TZ + (az >= 0 ? halfZ : -halfZ) * 0.94;
     const start = V(tx, yBot, tz);
