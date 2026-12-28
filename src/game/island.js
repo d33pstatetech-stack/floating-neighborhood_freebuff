@@ -112,6 +112,53 @@ function makeOutline(seed) {
   return pts;
 }
 
+// Invisible picking volume for the island: the plateau footprint at deck level (same outline as the top surface, with a small margin), an ellipsoidal cap above for the houses and envelope, and a tapered underside.
+export function createPlateauHitGeometry(seed) {
+  const outline = makeOutline(seed).map((p) => ({ x: p.x * 1.02, z: p.z * 1.02 }));
+  const N = outline.length;
+  const rings = [
+    [-2.6, 0.62],
+    [-1.5, 0.9],
+    [-0.5, 1.0],
+    [0.0, 1.0],
+    [0.35, 1.0],
+    [1.6, 1.0],
+  ];
+  // upper cap: same reach as the old sphere proxy (centre y 1.6, half-height 5.22)
+  for (let i = 1; i <= 5; i++) {
+    const t = i / 6;
+    rings.push([1.6 + 5.22 * t, Math.sqrt(1 - t * t)]);
+  }
+  const pos = [];
+  for (const [y, k] of rings) {
+    for (let i = 0; i < N; i++) pos.push(outline[i].x * k, y, outline[i].z * k);
+  }
+  const bottom = N * rings.length;
+  pos.push(0, -3.6, 0);
+  const top = bottom + 1;
+  pos.push(0, 1.6 + 5.22, 0);
+  const idx = [];
+  for (let r = 0; r < rings.length - 1; r++) {
+    for (let i = 0; i < N; i++) {
+      const a = r * N + i;
+      const b = r * N + ((i + 1) % N);
+      const c = a + N;
+      const d = b + N;
+      idx.push(a, b, d, a, d, c);
+    }
+  }
+  const last = (rings.length - 1) * N;
+  for (let i = 0; i < N; i++) {
+    idx.push(bottom, (i + 1) % N, i);
+    idx.push(top, last + i, last + ((i + 1) % N));
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+  return geo;
+}
+
 function roadZ(x, seed) {
   return 0.1 + 0.34 * Math.sin(x * 0.55 + seed * 0.7) + 0.06 * Math.sin(x * 1.3 + seed);
 }

@@ -18,7 +18,7 @@ import {
   rr,
 } from "./textures.js";
 import { createGroundTexture, createCloudTexture, createSmokeTexture, createGlowTexture } from "./textures-world.js";
-import { createFloatingNeighborhood, ISLAND } from "./island.js";
+import { createFloatingNeighborhood, createPlateauHitGeometry, ISLAND } from "./island.js";
 import { createWorld } from "./world.js";
 import { Effects } from "./effects.js";
 import { AudioEngine } from "./audio.js";
@@ -543,9 +543,10 @@ export class Game {
     });
     island.flagTexture = flagTexture;
     this.scene.add(island.root);
-    const hitProxy = new THREE.Mesh(new THREE.SphereGeometry(5.8, 12, 8), new THREE.MeshBasicMaterial({ visible: false }));
-    hitProxy.position.set(0, 1.6, 0);
-    hitProxy.scale.set(1.0, 0.9, 0.95);
+    const hitProxy = new THREE.Mesh(
+      createPlateauHitGeometry(data.seed),
+      new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })
+    );
     island.islandRoot.add(hitProxy);
     const ent = {
       index,
@@ -3036,7 +3037,8 @@ export class Game {
     const hits = [];
     const parts = [];
     BOARDING.ZONES.forEach((zone, i) => {
-      const z = this.deckEdgeZ(zone.cx) - 0.12;
+      // inset so the whole ring stays on the deck even on seeds with a tighter front rim
+      const z = this.deckEdgeZ(zone.cx) - 0.36;
       const g = new THREE.Group();
       g.position.set(zone.cx, 0.06, z);
       const ringGeo = new THREE.TorusGeometry(0.58, 0.055, 8, 30);
