@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { ENV_INTENSITY, buildEnvRT } from "./phaseA.js";
 import { createSkyMaterial, createParticleLayer, createGrade } from "./tslMaterials.js";
+import { createCanvasVault } from "./canvasVault.js";
 
 // Phase C flag "webgpuPipeline": experimental TSL render pipeline on a
 // WebGPURenderer (WebGPU backend, or its built-in WebGL 2 backend when WebGPU
@@ -23,6 +24,9 @@ const BLOOM_THRESHOLD = 1.0;
 const BLOOM_SMOOTH = 0.12;
 const DOF_FOCAL_LENGTH = 24;
 const DOF_BOKEH_SCALE = 0.3;
+const VAULT_SCAN_MS = 1500;
+const VAULT_REPAIR_MS = 500;
+const VAULT_REPAIR_WINDOW_MS = 1600;
 
 const _right = new THREE.Vector3();
 const _up = new THREE.Vector3();
@@ -35,6 +39,11 @@ export function createPipeline(game, caps, cables, hooks = {}) {
   let frames = 0;
   let lastError = null;
   let mods = null;
+  // Snapshot of the procedural canvas textures for the WebGPU session; see canvasVault.js.
+  let vault = null;
+  let vaultScanAt = 0;
+  let vaultRepairAt = 0;
+  let vaultRepairUntil = 0;
 
   async function loadModules() {
     if (mods) return mods;
@@ -215,6 +224,11 @@ export function createPipeline(game, caps, cables, hooks = {}) {
   function activate(b) {
     ctx = b;
     active = true;
+    if (b.backend === "WebGPU") {
+      if (!vault) vault = createCanvasVault(game);
+      vault.scan();
+      vaultScanAt = performance.now();
+    }
     b.skyMesh.material = b.skyInfo.material;
     b.smokePool.points.visible = false;
     b.glowPool.points.visible = false;
@@ -257,10 +271,26 @@ export function createPipeline(game, caps, cables, hooks = {}) {
     throw lastErr || new Error("WebGL 2 backend unavailable");
   }
 
+  // Write snapshot pixels back into canvas textures wiped by a GPU reset.
+  function repairTextures() {
+    if (!vault) return;
+    let res = null;
+    try {
+      res = vault.restore();
+    } catch (err) {
+      console.warn("[gfx] webgpuPipeline: texture restore failed", err);
+      return;
+    }
+    if (res && res.canvases > 0) {
+      console.info(`[gfx] webgpuPipeline: restored ${res.canvases} canvas textures after the device loss`);
+    }
+  }
+
   // Rebuild on the built-in WebGL 2 backend when a WebGPU device is lost.
   function recover(lost) {
     if (lost.disposed) return;
     const wasActive = lost === ctx;
+    repairTextures();
     if (wasActive) {
       deactivate();
     } else {
@@ -281,7 +311,12 @@ export function createPipeline(game, caps, cables, hooks = {}) {
           disposeBuilt(built);
           return;
         }
+        // The GPU reset can finish after the device-lost event: check again
+        // right before the fallback draws, and keep checking for a short while.
+        repairTextures();
         activate(built);
+        vaultRepairAt = performance.now();
+        vaultRepairUntil = vaultRepairAt + VAULT_REPAIR_WINDOW_MS;
       })
       .catch((err) => {
         console.warn("[gfx] webgpuPipeline: WebGL 2 fallback failed", err);
@@ -295,6 +330,8 @@ export function createPipeline(game, caps, cables, hooks = {}) {
     if (!on) {
       enabled = false;
       gen++;
+      vault = null;
+      vaultRepairUntil = 0;
       deactivate();
       return true;
     }
@@ -341,6 +378,27 @@ export function createPipeline(game, caps, cables, hooks = {}) {
   function update(dt, t) {
     if (!active || !ctx) return;
     const c = ctx;
+    const now = performance.now();
+    if (vault) {
+      if (c.backend === "WebGPU") {
+        // Pick up canvas textures created after the pipeline started.
+        if (now - vaultScanAt >= VAULT_SCAN_MS) {
+          vaultScanAt = now;
+          try { vault.scan(); } catch (_) {}
+        }
+      } else if (vaultRepairUntil > 0) {
+        // The device-lost event can arrive before the GPU reset clears the
+        // canvases: check again for a few seconds after the fallback starts.
+        if (now - vaultRepairAt >= VAULT_REPAIR_MS) {
+          vaultRepairAt = now;
+          repairTextures();
+        }
+        if (now >= vaultRepairUntil) {
+          vault = null;
+          vaultRepairUntil = 0;
+        }
+      }
+    }
     const w = window.innerWidth;
     const h = window.innerHeight;
     if (w !== c.width || h !== c.height) {
@@ -395,6 +453,8 @@ export function createPipeline(game, caps, cables, hooks = {}) {
   function dispose() {
     enabled = false;
     gen++;
+    vault = null;
+    vaultRepairUntil = 0;
     deactivate();
     mods = null;
   }
